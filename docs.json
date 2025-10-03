@@ -1,0 +1,41 @@
+{
+  "name": "Kubernetes Installation Guide",
+  "description": "Guide d'installation de Kubernetes avec Minikube et Docker sur WSL",
+  "sidebar": [
+    {
+      "group": "Getting Started",
+      "pages": [
+        {
+          "title": "Welcome",
+          "href": "/",
+          "icon": "rocket"
+        },
+        {
+          "title": "Next Steps",
+          "href": "/next-steps",
+          "icon": "arrow-right"
+        }
+      ]
+    },
+    {
+      "group": "Kubernetes Setup",
+      "pages": [
+        {
+          "title": "Installation Guide",
+          "href": "/index",
+          "icon": "server"
+        },
+        {
+          "title": "Prerequisites",
+          "href": "/kubernetes-prerequisites",
+          "icon": "check-circle"
+        },
+        {
+          "title": "Troubleshooting",
+          "href": "/kubernetes-troubleshooting",
+          "icon": "wrench"
+        }
+      ]
+    }
+  ]
+}
