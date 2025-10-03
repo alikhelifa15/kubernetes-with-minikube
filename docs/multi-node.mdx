@@ -1,0 +1,502 @@
+---
+title: Clusters multi-nodes
+description: Créer et gérer des clusters avec plusieurs nœuds
+---
+
+# Créer des clusters multi-nodes
+
+Par défaut, Minikube crée un cluster avec un seul nœud. C'est bien pour débuter, mais si vous voulez vous rapprocher d'un vrai environnement de production, il faut plusieurs nœuds.
+
+## Comprendre l'architecture
+
+Un cluster Kubernetes typique a :
+
+- **Control Plane** : Le cerveau du cluster. Il gère tout (API, scheduler, controller manager)
+- **Worker Nodes** : Les machines qui font tourner vos applications
+
+<Info>
+  Sur un cluster à un seul node, il joue les deux rôles. Avec plusieurs nodes,
+  vous avez un control plane et plusieurs workers.
+</Info>
+
+## Créer un cluster avec plusieurs nodes
+
+### Au moment du démarrage
+
+C'est la méthode la plus simple. Supprimez votre cluster actuel si vous en avez un :
+
+```bash
+minikube delete
+```
+
+Puis créez un nouveau cluster avec 3 nodes :
+
+```bash
+minikube start --nodes 3 --driver=docker
+```
+
+Cette commande crée :
+
+- 1 control plane (minikube)
+- 2 worker nodes (minikube-m02, minikube-m03)
+
+### Avec plus de ressources
+
+Si votre machine le permet, vous pouvez allouer plus de CPU et RAM :
+
+```bash
+minikube start --nodes 3 --cpus 2 --memory 4096 --driver=docker
+```
+
+Ici chaque node aura 2 CPUs et 4 Go de RAM.
+
+## Ajouter des nodes à un cluster existant
+
+Vous avez déjà un cluster et vous voulez ajouter des nodes ? Pas de souci :
+
+```bash
+# Ajouter un worker node
+minikube node add
+
+# Ajouter un deuxième
+minikube node add
+```
+
+C'est aussi simple que ça !
+
+## Vérifier vos nodes
+
+### Avec kubectl
+
+```bash
+kubectl get nodes
+```
+
+Vous devriez voir quelque chose comme :
+
+```
+NAME           STATUS   ROLES           AGE   VERSION
+minikube       Ready    control-plane   5m    v1.34.0
+minikube-m02   Ready    <none>          3m    v1.34.0
+minikube-m03   Ready    <none>          2m    v1.34.0
+```
+
+Le premier est le control plane (rôle "control-plane"), les autres sont des workers (pas de rôle spécifique).
+
+Pour plus de détails :
+
+```bash
+kubectl get nodes -o wide
+```
+
+Ça affiche les IPs, les versions, etc.
+
+### Avec Minikube
+
+```bash
+minikube node list
+```
+
+Vous verrez la liste avec les IPs de chaque node.
+
+## Tester la distribution des pods
+
+Créons une application avec plusieurs replicas pour voir comment Kubernetes les répartit :
+
+```bash
+# Créer un déploiement avec 6 pods
+kubectl create deployment nginx --image=nginx --replicas=6
+
+# Voir où sont les pods
+kubectl get pods -o wide
+```
+
+Regardez la colonne NODE. Vous verrez que Kubernetes a réparti les pods sur les différents nodes. C'est automatique !
+
+```
+NAME                     READY   STATUS    NODE
+nginx-7854ff8877-abc12   1/1     Running   minikube
+nginx-7854ff8877-def34   1/1     Running   minikube-m02
+nginx-7854ff8877-ghi56   1/1     Running   minikube-m03
+nginx-7854ff8877-jkl78   1/1     Running   minikube
+nginx-7854ff8877-mno90   1/1     Running   minikube-m02
+nginx-7854ff8877-pqr12   1/1     Running   minikube-m03
+```
+
+<Success>
+  Vous voyez ? Les pods sont bien répartis sur tous les nodes. C'est Kubernetes
+  qui s'en occupe.
+</Success>
+
+## Gérer les nodes
+
+### Voir l'IP d'un node
+
+```bash
+# IP du control plane
+minikube ip
+
+# IP d'un worker spécifique
+minikube ip -n minikube-m02
+```
+
+### Se connecter à un node
+
+Vous pouvez SSH dans n'importe quel node :
+
+```bash
+# Dans le control plane
+minikube ssh
+
+# Dans un worker
+minikube ssh -n minikube-m02
+```
+
+Une fois connecté, vous pouvez voir ce qui tourne :
+
+```bash
+docker ps
+top
+```
+
+Tapez `exit` pour sortir.
+
+### Supprimer un node
+
+```bash
+minikube node delete minikube-m02
+```
+
+## Simuler une panne
+
+C'est intéressant de voir comment Kubernetes réagit quand un node tombe.
+
+### Marquer un node comme "indisponible"
+
+```bash
+kubectl cordon minikube-m02
+```
+
+Maintenant, Kubernetes n'enverra plus de nouveaux pods sur ce node.
+
+### Évacuer les pods d'un node
+
+```bash
+kubectl drain minikube-m02 --ignore-daemonsets --delete-emptydir-data
+```
+
+Les pods vont être supprimés de ce node et recréés sur les autres. Regardez :
+
+```bash
+kubectl get pods -o wide -w
+```
+
+(Le `-w` permet de voir en temps réel)
+
+### Remettre le node en service
+
+```bash
+kubectl uncordon minikube-m02
+```
+
+Le node peut à nouveau recevoir des pods.
+
+## Limites dans WSL
+
+Attention, WSL a ses limites. Quelques conseils :
+
+<Warning>
+  Chaque node consomme environ 2-4 Go de RAM. Si vous avez 8 Go de RAM, restez à
+  2 nodes max. Avec 16 Go, vous pouvez aller jusqu'à 3-4 nodes.
+</Warning>
+
+### Configuration recommandée pour WSL
+
+Si vous êtes sur WSL, cette config est un bon compromis :
+
+```bash
+minikube start --nodes 2 --cpus 2 --memory 3072 --driver=docker
+```
+
+C'est suffisant pour tester sans trop charger votre machine.
+
+## Exemple complet : déploiement sur multi-nodes
+
+Voici un exemple de bout en bout :
+
+```bash
+# 1. Créer le cluster
+minikube start --nodes 3 --driver=docker
+
+# 2. Vérifier les nodes
+kubectl get nodes
+
+# 3. Déployer une appli avec plusieurs replicas
+kubectl create deployment webapp --image=nginx --replicas=6
+
+# 4. Exposer le service
+kubectl expose deployment webapp --type=NodePort --port=80
+
+# 5. Voir où sont les pods
+kubectl get pods -o wide
+
+# 6. Obtenir l'URL du service
+minikube service webapp --url
+
+# 7. Simuler une panne d'un node
+kubectl drain minikube-m02 --ignore-daemonsets --delete-emptydir-data
+
+# 8. Observer la redistribution
+kubectl get pods -o wide
+
+# 9. Remettre le node en service
+kubectl uncordon minikube-m02
+```
+
+Vous voyez comme Kubernetes gère automatiquement la redistribution ? C'est toute la puissance de l'orchestration !
+
+## Surveiller les ressources
+
+### Activer metrics-server
+
+Pour voir la consommation CPU/RAM de vos nodes :
+
+```bash
+minikube addons enable metrics-server
+```
+
+Attendez une minute que les métriques se collectent, puis :
+
+```bash
+kubectl top nodes
+```
+
+Vous verrez quelque chose comme :
+
+```
+NAME           CPU(cores)   CPU%   MEMORY(bytes)   MEMORY%
+minikube       250m         12%    1500Mi          50%
+minikube-m02   180m         9%     1200Mi          40%
+minikube-m03   200m         10%    1300Mi          43%
+```
+
+Pour voir les pods aussi :
+
+```bash
+kubectl top pods -A
+```
+
+## Nettoyer
+
+Quand vous avez fini vos tests :
+
+```bash
+# Supprimer le déploiement
+kubectl delete deployment webapp
+kubectl delete service webapp
+
+# Ou supprimer tout le cluster
+minikube delete
+```
+
+## Cas d'usage pratiques
+
+### Tester la haute disponibilité
+
+Vous développez une app et voulez voir comment elle se comporte quand un serveur tombe :
+
+```bash
+# Créer un cluster de 3 nodes
+minikube start --nodes 3
+
+# Déployer votre app avec plusieurs replicas
+kubectl create deployment myapp --image=monimage:latest --replicas=5
+
+# Simuler une panne
+kubectl drain minikube-m02 --ignore-daemonsets --delete-emptydir-data
+
+# Vérifier que l'app tourne toujours
+kubectl get pods -o wide
+```
+
+### Tester le scaling
+
+Vous voulez voir comment votre app scale sur plusieurs machines :
+
+```bash
+# Augmenter les replicas
+kubectl scale deployment myapp --replicas=10
+
+# Voir la répartition
+kubectl get pods -o wide
+```
+
+### Tester les affinités de pods
+
+Parfois vous voulez forcer des pods à tourner sur des nodes spécifiques. Créez un fichier `deployment-affinity.yaml` :
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-affinity
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - nginx
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: nginx
+          image: nginx:latest
+          ports:
+            - containerPort: 80
+```
+
+Puis :
+
+```bash
+kubectl apply -f deployment-affinity.yaml
+kubectl get pods -o wide
+```
+
+Vous verrez que Kubernetes essaie de mettre les pods sur des nodes différents.
+
+## Commandes utiles
+
+Voici un petit récap des commandes à retenir :
+
+```bash
+# Lister les nodes
+kubectl get nodes
+minikube node list
+
+# Ajouter un node
+minikube node add
+
+# Supprimer un node
+minikube node delete minikube-m02
+
+# Marquer un node comme indispo
+kubectl cordon minikube-m02
+
+# Évacuer un node
+kubectl drain minikube-m02 --ignore-daemonsets
+
+# Réactiver un node
+kubectl uncordon minikube-m02
+
+# SSH dans un node
+minikube ssh -n minikube-m02
+
+# Voir les métriques
+kubectl top nodes
+kubectl top pods
+
+# IP d'un node
+minikube ip -n minikube-m02
+```
+
+## Différence avec un vrai cluster
+
+Minikube simule un cluster mais ce n'est pas exactement pareil qu'un vrai cluster de prod :
+
+| Aspect      | Minikube                        | Vrai cluster                           |
+| ----------- | ------------------------------- | -------------------------------------- |
+| Réseau      | Tous sur la même machine        | Vraies machines séparées               |
+| Performance | Limité par votre PC             | Chaque node a ses ressources           |
+| Résilience  | Si votre PC plante, tout plante | Un node peut tomber, le reste continue |
+| Stockage    | Partagé                         | Distribué                              |
+
+Mais c'est largement suffisant pour développer et tester !
+
+## Quelques astuces
+
+### Nommer vos clusters
+
+Vous pouvez créer plusieurs clusters avec des noms différents :
+
+```bash
+# Cluster de dev à 2 nodes
+minikube start -p dev --nodes 2
+
+# Cluster de test à 3 nodes
+minikube start -p test --nodes 3
+
+# Lister tous vos clusters
+minikube profile list
+
+# Basculer entre les clusters
+minikube profile dev
+minikube profile test
+```
+
+### Économiser des ressources
+
+Si vous voulez juste tester sans charger votre machine :
+
+```bash
+minikube start --nodes 2 --cpus 1 --memory 2048
+```
+
+C'est minimal mais ça marche pour des tests basiques.
+
+### Automatiser avec un script
+
+Créez un fichier `setup-cluster.sh` :
+
+```bash
+#!/bin/bash
+echo "Création d'un cluster multi-nodes..."
+minikube start --nodes 3 --cpus 2 --memory 4096 --driver=docker
+echo "Activation des métriques..."
+minikube addons enable metrics-server
+echo "Cluster prêt !"
+kubectl get nodes
+```
+
+Rendez-le exécutable :
+
+```bash
+chmod +x setup-cluster.sh
+./setup-cluster.sh
+```
+
+## Aller plus loin
+
+Maintenant que vous maîtrisez les clusters multi-nodes, vous pouvez explorer :
+
+- Les [profils et options avancées](/advanced) de Minikube
+- Le déploiement d'applications complexes
+- Les concepts avancés de Kubernetes (StatefulSets, DaemonSets, etc.)
+
+<Info>
+  Pour des configurations encore plus avancées et la gestion de profils
+  multiples, consultez la page [Profils et options](/advanced).
+</Info>
+
+## Points à retenir
+
+- Les clusters multi-nodes permettent de simuler un vrai environnement
+- Kubernetes répartit automatiquement les pods sur les nodes
+- Vous pouvez ajouter/supprimer des nodes à la volée
+- Attention à ne pas surcharger votre machine (surtout sur WSL)
+- `kubectl drain` et `kubectl cordon` permettent de gérer les maintenances
+
+Bon apprentissage ! 🚀

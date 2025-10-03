@@ -1,191 +1,102 @@
 ---
-title: Installation Kubernetes avec Minikube et Docker
-description: Guide complet pour installer un cluster Kubernetes local sur WSL Windows
+title: Accueil
+description: Guide complet pour installer Kubernetes avec Minikube sur WSL
 ---
 
-# Installation d'un cluster Kubernetes avec Minikube et Docker sur WSL Windows
+# Installation de Kubernetes avec Minikube sur WSL
 
-Ce guide vous explique comment installer et configurer un cluster Kubernetes local avec Minikube et Docker sur Windows Subsystem for Linux (WSL).
+Bienvenue ! Ce guide vous aidera à mettre en place un environnement Kubernetes local sur votre machine Windows en utilisant WSL, Docker et Minikube.
 
-## Prérequis
+## Pourquoi ce guide ?
 
-- Windows 10/11 avec WSL 2 activé
-- Accès administrateur sur Windows
+Kubernetes est devenu incontournable pour le déploiement d'applications conteneurisées. Avoir un environnement local permet de tester et développer sans dépendre du cloud. Minikube est parfait pour ça : il simule un vrai cluster Kubernetes sur votre machine.
 
-## 1. Installation de WSL et Ubuntu
+## Ce que vous allez apprendre
 
-Ouvrez **PowerShell** en tant qu'administrateur et exécutez les commandes suivantes :
+Dans ce guide, on va voir ensemble comment :
 
-```powershell
-# Lister les distributions WSL installées
-wsl --list --verbose
+- Préparer votre système Windows avec WSL 2
+- Installer Docker pour faire tourner les conteneurs
+- Configurer Minikube pour créer des clusters Kubernetes
+- Gérer plusieurs nœuds pour se rapprocher d'un environnement de prod
+- Utiliser les fonctionnalités avancées de Minikube
 
-# Installer Ubuntu 24.04
+## De quoi vous avez besoin
+
+Avant de commencer, assurez-vous d'avoir :
+
+- Windows 10 (version 2004 minimum) ou Windows 11
+- Au moins 8 Go de RAM (16 Go c'est mieux)
+- 20 Go d'espace disque libre
+- Un processeur qui supporte la virtualisation
+
+## Par où commencer ?
+
+Le plus simple est de suivre l'ordre du guide :
+
+**Étape 1 : [Vérifier les prérequis](/prerequisites)**  
+On va s'assurer que votre machine est prête et activer les fonctionnalités nécessaires.
+
+**Étape 2 : [Installer les outils](/installation)**  
+Installation de WSL, Docker, Minikube et kubectl étape par étape.
+
+**Étape 3 : [Configuration avancée](/multi-node)** (optionnel)  
+Pour aller plus loin avec des clusters multi-nodes.
+
+## Installation rapide
+
+Si vous êtes pressé et que tout est déjà configuré, voici les commandes essentielles :
+
+```bash
+# Installer Ubuntu sur WSL
 wsl --install -d Ubuntu-24.04
 
-# Définir Ubuntu 24.04 comme distribution par défaut
-wsl --set-default Ubuntu-24.04
-```
-
-<Note type="info">
-  Redémarrez votre terminal et lancez Ubuntu depuis le menu Démarrer ou en
-  tapant `wsl` dans PowerShell.
-</Note>
-
-## 2. Installation de Docker dans WSL
-
-Une fois dans votre terminal Ubuntu WSL, exécutez les commandes suivantes :
-
-```bash
-# Mettre à jour les paquets
-sudo apt update
-
-# Installer les dépendances
-sudo apt install -y ca-certificates curl gnupg lsb-release
-
-# Ajouter la clé GPG officielle de Docker
-sudo install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-sudo chmod a+r /etc/apt/keyrings/docker.gpg
-
-# Ajouter le dépôt Docker
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-
-# Installer Docker
-sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-
-# Ajouter votre utilisateur au groupe docker
+# Une fois dans Ubuntu, installer Docker
+sudo apt update && sudo apt install -y docker.io
 sudo usermod -aG docker $USER
-newgrp docker
-```
-
-### Vérifier l'installation de Docker
-
-```bash
-docker --version
-docker run hello-world
-```
-
-<Note type="success">
-  Si vous voyez le message "Hello from Docker!", l'installation est réussie !
-</Note>
-
-## 3. Installation de Minikube
-
-```bash
-# Télécharger Minikube
-curl -LO https://github.com/kubernetes/minikube/releases/latest/download/minikube-linux-amd64
 
 # Installer Minikube
-sudo install minikube-linux-amd64 /usr/local/bin/minikube && rm minikube-linux-amd64
+curl -LO https://github.com/kubernetes/minikube/releases/latest/download/minikube-linux-amd64
+sudo install minikube-linux-amd64 /usr/local/bin/minikube
 
-# Vérifier l'installation
-minikube version
+# Démarrer votre premier cluster
+minikube start --driver=docker
 ```
 
-## 4. Configuration et démarrage du cluster
+Mais je vous recommande vraiment de suivre le guide complet pour bien comprendre chaque étape !
 
-```bash
-# Définir Docker comme driver par défaut pour Minikube
-minikube config set driver docker
+## Quelques points importants
 
-# Démarrer le cluster Kubernetes
-minikube start
-```
+<Info>
+  WSL 2 est obligatoire pour faire tourner Docker correctement. WSL 1 ne
+  fonctionnera pas.
+</Info>
 
-### Sortie attendue
+<Warning>
+  Évitez de lancer trop de nodes si vous avez moins de 16 Go de RAM. Chaque node
+  consomme environ 2-4 Go.
+</Warning>
 
-```
-😄  minikube v1.37.0 on Ubuntu 24.04 (kvm/amd64)
-✨  Using the docker driver based on user configuration
-📌  Using Docker driver with root privileges
-👍  Starting "minikube" primary control-plane node in "minikube" cluster
-🚜  Pulling base image v0.0.48 ...
-💾  Downloading Kubernetes v1.34.0 preload ...
-🔥  Creating docker container (CPUs=2, Memory=3072MB) ...
-🐳  Preparing Kubernetes v1.34.0 on Docker 28.4.0 ...
-🔗  Configuring bridge CNI (Container Networking Interface) ...
-🔎  Verifying Kubernetes components...
-🌟  Enabled addons: storage-provisioner, default-storageclass
-🏄  Done! kubectl is now configured to use "minikube" cluster and "default" namespace by default
-```
+## Technologies utilisées
 
-## 5. Installation de kubectl (optionnel mais recommandé)
+Ce guide s'appuie sur :
 
-Kubectl est l'outil en ligne de commande pour interagir avec votre cluster Kubernetes.
+- **WSL 2** : pour avoir Linux sur Windows
+- **Ubuntu 24.04** : distribution Linux légère et populaire
+- **Docker** : pour faire tourner les conteneurs
+- **Minikube** : pour simuler un cluster Kubernetes
+- **kubectl** : l'outil en ligne de commande pour gérer Kubernetes
 
-```bash
-# Télécharger kubectl
-curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+## Besoin d'aide ?
 
-# Installer kubectl
-sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+Si vous bloquez quelque part :
 
-# Vérifier l'installation
-kubectl version --client
-```
+1. Consultez la section [Dépannage](/troubleshooting)
+2. Vérifiez que vous avez bien suivi toutes les étapes
+3. Les messages d'erreur donnent souvent de bonnes indications
 
-<Note type="tip">
-  Ou utilisez kubectl via Minikube : `minikube kubectl -- get pods -A`
-</Note>
+## Prêt à commencer ?
 
-## 6. Commandes utiles
+Parfait ! Direction la page [Prérequis](/prerequisites) pour préparer votre système.
 
-### Gestion du cluster
-
-```bash
-# Démarrer le cluster
-minikube start
-
-# Arrêter le cluster
-minikube stop
-
-# Supprimer le cluster
-minikube delete
-
-# Voir le statut du cluster
-minikube status
-
-# Accéder au dashboard Kubernetes
-minikube dashboard
-```
-
-### Gestion avec kubectl
-
-```bash
-# Voir tous les pods dans tous les namespaces
-kubectl get pods -A
-
-# Voir les nodes du cluster
-kubectl get nodes
-
-# Voir les services
-kubectl get services
-
-# Obtenir des informations détaillées sur le cluster
-kubectl cluster-info
-```
-
-## Prochaines étapes
-
-Maintenant que votre cluster Kubernetes est opérationnel, vous pouvez :
-
-- Déployer votre première application
-- Explorer le dashboard Kubernetes
-- Apprendre les concepts de base de Kubernetes (Pods, Services, Deployments)
-
-<Note type="info">
-  Consultez la section [Troubleshooting](/kubernetes-troubleshooting) si vous
-  rencontrez des problèmes.
-</Note>
-
-## Ressources supplémentaires
-
-- [Documentation officielle de Minikube](https://minikube.sigs.k8s.io/docs/)
-- [Documentation Kubernetes](https://kubernetes.io/docs/home/)
-- [Documentation Docker](https://docs.docker.com/)
-- [Documentation WSL](https://docs.microsoft.com/windows/wsl/)
+Bonne installation ! 🚀

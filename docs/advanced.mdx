@@ -1,0 +1,488 @@
+---
+title: Profils et options avancées
+description: Maîtriser les fonctionnalités avancées de Minikube
+---
+
+# Fonctionnalités avancées de Minikube
+
+Quand vous lancez `minikube start` sans options, vous obtenez un cluster standard avec des paramètres par défaut. Mais Minikube peut faire beaucoup plus ! Voyons ça ensemble.
+
+## Les profils Minikube
+
+Un profil, c'est comme une sauvegarde de votre cluster avec toutes ses spécifications. Ça permet de créer plusieurs clusters différents et de basculer entre eux facilement.
+
+### Configuration par défaut
+
+Quand vous faites `minikube start`, voilà ce que vous obtenez :
+
+- **Nom** : minikube
+- **CPU** : 2 cœurs
+- **RAM** : 6 Go
+- **Disque** : 20 Go
+- **Nodes** : 1
+- **Runtime** : Docker
+- **Version K8s** : Dernière version stable
+
+### Voir vos profils
+
+```bash
+minikube profile list
+```
+
+Ça affiche un tableau avec tous vos clusters :
+
+```
+|----------|----------|---------|----------------|------|---------|---------|-------|
+| Profile  | Driver   | Runtime | IP             | Port | Version | Status  | Nodes |
+|----------|----------|---------|----------------|------|---------|---------|-------|
+| minikube | docker   | docker  | 192.168.49.2   | 8443 | v1.34.0 | Running | 1     |
+|----------|----------|---------|----------------|------|---------|---------|-------|
+```
+
+Le petit astérisque (\*) dans la dernière colonne indique le profil actif.
+
+## Créer des profils personnalisés
+
+Disons que vous voulez plusieurs clusters pour différents usages. Voici comment faire.
+
+### Cluster de dev léger
+
+```bash
+minikube start --profile dev --cpus 2 --memory 2048 --driver=docker
+```
+
+Ça crée un cluster nommé "dev" avec peu de ressources.
+
+### Cluster de test avec plusieurs nodes
+
+```bash
+minikube start --profile test --nodes 3 --cpus 2 --memory 4096
+```
+
+Là vous avez 3 nodes pour tester en conditions réelles.
+
+### Cluster avec une version K8s spécifique
+
+```bash
+minikube start --profile k8s-old --kubernetes-version=v1.27.10
+```
+
+Pratique pour tester la compatibilité de vos apps avec différentes versions.
+
+### Cluster avec un runtime différent
+
+Par défaut c'est Docker, mais vous pouvez essayer containerd :
+
+```bash
+minikube start --profile containerd-cluster --container-runtime=containerd
+```
+
+Ou cri-o :
+
+```bash
+minikube start --profile crio-cluster --container-runtime=cri-o
+```
+
+## Gérer plusieurs profils
+
+### Basculer entre profils
+
+```bash
+# Passer au profil "test"
+minikube profile test
+
+# Revenir au profil par défaut
+minikube profile minikube
+```
+
+Après ça, toutes vos commandes `minikube` et `kubectl` cibleront le profil actif.
+
+### Utiliser un profil spécifique sans changer le contexte
+
+```bash
+# Démarrer un profil spécifique
+minikube start -p dev
+
+# Voir le statut d'un profil
+minikube status -p test
+
+# Arrêter un profil
+minikube stop -p dev
+```
+
+Le `-p` (ou `--profile`) permet de cibler un profil sans changer votre contexte global.
+
+## Options de configuration
+
+Voici les options les plus utiles pour personnaliser vos clusters.
+
+### Ressources matérielles
+
+```bash
+minikube start \
+  --cpus 4 \
+  --memory 8192 \
+  --disk-size 30g
+```
+
+### Version de Kubernetes
+
+```bash
+minikube start --kubernetes-version=v1.28.3
+```
+
+### Plugin réseau (CNI)
+
+```bash
+minikube start --cni=calico
+```
+
+Calico est populaire pour les politiques réseau avancées.
+
+### Configuration complète
+
+Un exemple qui combine tout :
+
+```bash
+minikube start \
+  --profile prod-like \
+  --nodes 3 \
+  --cpus 2 \
+  --memory 4096 \
+  --disk-size 25g \
+  --kubernetes-version=v1.28.3 \
+  --container-runtime=containerd \
+  --cni=calico \
+  --driver=docker
+```
+
+Ça vous donne un cluster qui ressemble à un environnement de prod !
+
+## Les addons Minikube
+
+Minikube propose des addons pour ajouter des fonctionnalités facilement.
+
+### Voir les addons disponibles
+
+```bash
+minikube addons list
+```
+
+### Activer des addons utiles
+
+```bash
+# Dashboard Kubernetes (interface web)
+minikube addons enable dashboard
+
+# Métriques (pour kubectl top)
+minikube addons enable metrics-server
+
+# Ingress (pour exposer vos services HTTP)
+minikube addons enable ingress
+
+# Registre Docker local
+minikube addons enable registry
+```
+
+### Désactiver un addon
+
+```bash
+minikube addons disable dashboard
+```
+
+### Addons par profil
+
+Les addons sont liés au profil. Si vous en activez un sur "dev", il ne sera pas actif sur "test" :
+
+```bash
+minikube addons enable dashboard -p dev
+minikube addons enable ingress -p test
+```
+
+## Exemples de scénarios
+
+### Scénario 1 : Plusieurs environnements
+
+Vous développez une app et vous voulez séparer dev, test et staging :
+
+```bash
+# Environnement de dev
+minikube start -p dev --cpus 2 --memory 2048 --nodes 1
+
+# Environnement de test
+minikube start -p test --cpus 2 --memory 4096 --nodes 2
+
+# Environnement staging (proche de prod)
+minikube start -p staging --cpus 2 --memory 4096 --nodes 3 --cni=calico
+```
+
+Vous pouvez basculer entre eux avec `minikube profile <nom>`.
+
+### Scénario 2 : Tester des versions K8s
+
+Vous voulez tester votre app avec différentes versions :
+
+```bash
+minikube start -p k8s-127 --kubernetes-version=v1.27.10
+minikube start -p k8s-128 --kubernetes-version=v1.28.3
+minikube start -p k8s-latest
+```
+
+### Scénario 3 : Formation
+
+Vous donnez une formation et chaque personne a besoin de son cluster :
+
+```bash
+for i in {1..10}; do
+  minikube start -p student-$i --cpus 2 --memory 2048
+done
+```
+
+Pour tout nettoyer après :
+
+```bash
+for i in {1..10}; do
+  minikube delete -p student-$i
+done
+```
+
+## Configuration permanente
+
+Vous pouvez définir des valeurs par défaut pour ne pas avoir à les répéter :
+
+```bash
+# Driver par défaut
+minikube config set driver docker
+
+# Mémoire par défaut
+minikube config set memory 4096
+
+# CPUs par défaut
+minikube config set cpus 2
+
+# Voir votre config
+minikube config view
+```
+
+Après ça, un simple `minikube start` utilisera ces valeurs.
+
+## Autocomplétion
+
+Pour gagner du temps, activez l'autocomplétion dans votre shell.
+
+### Pour Bash
+
+```bash
+# Installer bash-completion si pas déjà fait
+sudo apt install bash-completion
+
+# Activer pour Minikube
+source <(minikube completion bash)
+
+# Pour que ce soit permanent
+echo 'source <(minikube completion bash)' >> ~/.bashrc
+```
+
+### Pour Zsh
+
+```bash
+source <(minikube completion zsh)
+echo 'source <(minikube completion zsh)' >> ~/.zshrc
+```
+
+Après ça, vous pouvez taper `minikube st` et appuyer sur Tab pour avoir `minikube start`.
+
+## Gestion des nodes dans les profils
+
+Chaque profil peut avoir ses propres nodes.
+
+### Voir les nodes d'un profil
+
+```bash
+# Nodes du profil actif
+minikube node list
+
+# Nodes d'un profil spécifique
+minikube node list -p test
+```
+
+### Ajouter des nodes à un profil
+
+```bash
+minikube node add -p test
+```
+
+### IP d'un node spécifique
+
+```bash
+# Control plane du profil actif
+minikube ip
+
+# Worker spécifique d'un profil
+minikube ip -p test -n test-m02
+```
+
+## Accéder aux services
+
+### Le dashboard
+
+```bash
+# Dashboard du profil actif
+minikube dashboard
+
+# Dashboard d'un profil spécifique
+minikube dashboard -p test
+```
+
+### Les services NodePort
+
+```bash
+# Obtenir l'URL d'un service
+minikube service mon-service --url
+
+# Pour un profil spécifique
+minikube service mon-service --url -p test
+```
+
+### Le tunnel (pour LoadBalancer)
+
+Par défaut, les services LoadBalancer ne fonctionnent pas localement. Minikube a une solution :
+
+```bash
+minikube tunnel
+```
+
+Ça crée un tunnel réseau. Gardez le terminal ouvert tant que vous en avez besoin.
+
+## Script d'automatisation
+
+Pour faciliter la création de vos environnements, créez un script `setup-envs.sh` :
+
+```bash
+#!/bin/bash
+
+echo "🚀 Création des environnements..."
+
+# Dev
+echo "📦 Environnement dev..."
+minikube start -p dev --cpus 2 --memory 2048 --nodes 1
+
+# Test
+echo "🧪 Environnement test..."
+minikube start -p test --cpus 2 --memory 4096 --nodes 2
+
+# Staging
+echo "🎭 Environnement staging..."
+minikube start -p staging --cpus 2 --memory 4096 --nodes 3
+
+echo "✅ Tous les environnements sont prêts!"
+minikube profile list
+```
+
+Rendez-le exécutable :
+
+```bash
+chmod +x setup-envs.sh
+./setup-envs.sh
+```
+
+## Sauvegarder et restaurer
+
+Vous pouvez exporter les ressources d'un cluster :
+
+```bash
+# Exporter tout
+kubectl get all -A -o yaml > backup-cluster.yaml
+
+# Restaurer dans un nouveau profil
+minikube start -p restored
+kubectl apply -f backup-cluster.yaml
+```
+
+## Supprimer des profils
+
+Quand vous n'avez plus besoin d'un profil :
+
+```bash
+# Supprimer un profil spécifique
+minikube delete -p test
+
+# Supprimer le profil par défaut
+minikube delete
+
+# Supprimer TOUS les profils
+minikube delete --all
+```
+
+<Warning>
+  La suppression est définitive ! Faites un backup si vous avez des données
+  importantes.
+</Warning>
+
+## Résumé des options importantes
+
+Voici un tableau récap des options de `minikube start` :
+
+| Option                 | Description       | Exemple                          |
+| ---------------------- | ----------------- | -------------------------------- |
+| `-p, --profile`        | Nom du profil     | `-p dev`                         |
+| `--nodes`              | Nombre de nodes   | `--nodes 3`                      |
+| `--cpus`               | CPUs par node     | `--cpus 4`                       |
+| `--memory`             | RAM en Mo         | `--memory 4096`                  |
+| `--disk-size`          | Taille du disque  | `--disk-size 30g`                |
+| `--driver`             | Driver à utiliser | `--driver docker`                |
+| `--kubernetes-version` | Version K8s       | `--kubernetes-version v1.28.3`   |
+| `--container-runtime`  | Runtime conteneur | `--container-runtime containerd` |
+| `--cni`                | Plugin réseau     | `--cni calico`                   |
+
+## Commandes pratiques
+
+Un dernier récap des commandes à connaître :
+
+```bash
+# Créer un profil
+minikube start -p monprofil
+
+# Lister tous les profils
+minikube profile list
+
+# Basculer de profil
+minikube profile monprofil
+
+# Voir le profil actif
+minikube profile
+
+# Statut d'un profil
+minikube status -p monprofil
+
+# Arrêter un profil
+minikube stop -p monprofil
+
+# Supprimer un profil
+minikube delete -p monprofil
+
+# Config par défaut
+minikube config set <option> <valeur>
+minikube config view
+
+# Addons
+minikube addons list
+minikube addons enable <nom>
+minikube addons disable <nom>
+```
+
+## Astuces finales
+
+- Nommez vos profils de façon descriptive (`dev`, `test`, `k8s-v128`, etc.)
+- Documentez vos configurations quelque part
+- Nettoyez régulièrement les profils inutilisés
+- Utilisez des scripts pour recréer facilement vos environnements
+- Surveillez l'utilisation des ressources avec `docker stats`
+
+<Info>
+  Pour aller encore plus loin, consultez la [documentation officielle de
+  Minikube](https://minikube.sigs.k8s.io/docs/). Il y a plein d'autres options à
+  découvrir !
+</Info>
+
+Vous maîtrisez maintenant les fonctionnalités avancées de Minikube. Vous pouvez créer des environnements sur mesure pour tous vos besoins ! 🎉

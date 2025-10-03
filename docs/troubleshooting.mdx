@@ -1,0 +1,743 @@
+---
+title: Dépannage
+description: Solutions aux problèmes courants
+---
+
+# Dépannage
+
+Ça arrive à tout le monde de rencontrer des problèmes. Voici les soucis les plus courants et comment les résoudre.
+
+## Problèmes avec Docker
+
+### Docker ne démarre pas
+
+Si Docker refuse de démarrer :
+
+```bash
+# Démarrer le service
+sudo service docker start
+
+# Vérifier le statut
+sudo service docker status
+```
+
+Si ça ne marche toujours pas :
+
+```bash
+# Redémarrer Docker
+sudo service docker restart
+```
+
+### Permission denied avec Docker
+
+Vous voyez "permission denied" quand vous utilisez Docker ? C'est un problème de droits.
+
+```bash
+# Vérifier que vous êtes dans le groupe docker
+groups
+```
+
+Si "docker" n'apparaît pas dans la liste :
+
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+Ou plus simple : déconnectez-vous de Ubuntu et reconnectez-vous.
+
+### Le daemon Docker ne répond pas
+
+```bash
+# Vérifier si Docker tourne
+ps aux | grep docker
+
+# Si rien, redémarrer
+sudo service docker restart
+
+# Attendre quelques secondes puis tester
+docker ps
+```
+
+## Problèmes avec Minikube
+
+### Minikube ne démarre pas
+
+La solution la plus simple : tout nettoyer et recommencer.
+
+```bash
+# Supprimer le cluster
+minikube delete
+
+# Tout nettoyer
+minikube delete --all --purge
+
+# Redémarrer proprement
+minikube start --driver=docker
+```
+
+### Erreur "No driver detected"
+
+Minikube ne trouve pas de driver utilisable.
+
+<Info>
+  Vérifiez que Docker est bien installé et lancé avant de démarrer Minikube.
+</Info>
+
+```bash
+# Vérifier Docker
+docker --version
+docker ps
+
+# Si Docker fonctionne, spécifier le driver
+minikube start --driver=docker
+
+# Définir le driver par défaut
+minikube config set driver docker
+```
+
+### Pas assez de mémoire
+
+```bash
+# Démarrer avec moins de ressources
+minikube delete
+minikube start --memory=2048 --cpus=2
+```
+
+Adaptez selon ce que votre machine peut gérer.
+
+### Le cluster reste bloqué sur "Starting"
+
+Ça arrive parfois. Laissez patienter 2-3 minutes. Si rien ne bouge :
+
+```bash
+# Arrêter
+minikube stop
+
+# Voir les logs pour comprendre
+minikube logs
+
+# Supprimer et recréer
+minikube delete
+minikube start
+```
+
+### Erreur de cache
+
+```bash
+# Vider le cache
+rm -rf ~/.minikube/cache
+
+# Redémarrer
+minikube start
+```
+
+### Problème avec les conteneurs Docker restants
+
+Parfois des conteneurs Minikube traînent et causent des soucis :
+
+```bash
+# Voir les conteneurs
+docker ps -a | grep minikube
+
+# Les supprimer
+docker rm -f $(docker ps -aq --filter "name=minikube")
+
+# Puis recréer le cluster
+minikube start
+```
+
+## Problèmes avec kubectl
+
+### kubectl command not found
+
+Soit kubectl n'est pas installé, soit il n'est pas dans le PATH.
+
+**Option 1** : L'installer
+
+```bash
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+rm kubectl
+```
+
+**Option 2** : Utiliser kubectl via Minikube
+
+```bash
+minikube kubectl -- get pods
+```
+
+**Option 3** : Vérifier le PATH
+
+```bash
+echo $PATH
+```
+
+Si `/usr/local/bin` n'y est pas :
+
+```bash
+echo 'export PATH=$PATH:/usr/local/bin' >> ~/.bashrc
+source ~/.bashrc
+```
+
+### kubectl ne se connecte pas au cluster
+
+```bash
+# Vérifier que Minikube tourne
+minikube status
+
+# Reconfigurer kubectl
+minikube update-context
+
+# Vérifier le contexte
+kubectl config current-context
+```
+
+### The connection to the server was refused
+
+Le cluster n'est probablement pas démarré :
+
+```bash
+minikube start
+```
+
+Ou il y a un souci réseau :
+
+```bash
+# Voir l'IP du cluster
+minikube ip
+
+# Tester la connexion
+ping $(minikube ip)
+```
+
+## Problèmes avec WSL
+
+### WSL est lent
+
+Optimisez la configuration. Créez `.wslconfig` dans `C:\Users\VotreNom\` :
+
+```ini
+[wsl2]
+memory=8GB
+processors=4
+swap=0
+```
+
+Puis dans PowerShell :
+
+```powershell
+wsl --shutdown
+```
+
+Relancez Ubuntu.
+
+### Problème de réseau dans WSL
+
+Parfois le DNS déconne :
+
+```bash
+# Reconfigurer les DNS
+sudo rm /etc/resolv.conf
+sudo bash -c 'echo "nameserver 8.8.8.8" > /etc/resolv.conf'
+sudo bash -c 'echo "nameserver 8.8.4.4" >> /etc/resolv.conf'
+```
+
+Pour que ce soit permanent :
+
+```bash
+sudo chattr +i /etc/resolv.conf
+```
+
+### WSL prend trop de ressources
+
+Par défaut, WSL peut prendre beaucoup de RAM. Limitez-le avec `.wslconfig` (voir plus haut).
+
+## Problèmes de nodes
+
+### Un node est "NotReady"
+
+```bash
+# Voir les détails
+kubectl describe node <nom-du-node>
+
+# Souvent, redémarrer le node aide
+minikube node stop <nom-du-node>
+minikube node start <nom-du-node>
+```
+
+### Impossible d'ajouter un node
+
+Vérifiez que vous avez assez de ressources :
+
+```bash
+# Voir l'utilisation
+docker stats
+```
+
+Si vous êtes au max, augmentez les ressources dans `.wslconfig` ou créez un cluster avec moins de nodes.
+
+### Un node est bloqué en "Terminating"
+
+```bash
+# Forcer la suppression
+kubectl delete node <nom-du-node> --force --grace-period=0
+```
+
+## Problèmes de déploiement
+
+### Les pods restent en "Pending"
+
+Ça veut dire que Kubernetes n'arrive pas à les placer.
+
+```bash
+# Voir pourquoi
+kubectl describe pod <nom-du-pod>
+```
+
+Souvent c'est un problème de ressources. Regardez la section "Events" en bas.
+
+Solutions possibles :
+
+- Augmenter les ressources du cluster
+- Diminuer les ressources demandées par le pod
+- Ajouter des nodes
+
+### Les pods crashent en boucle (CrashLoopBackOff)
+
+```bash
+# Voir les logs
+kubectl logs <nom-du-pod>
+
+# Si le pod redémarre, voir les logs précédents
+kubectl logs <nom-du-pod> --previous
+```
+
+Généralement c'est un problème dans votre application, pas avec Kubernetes.
+
+### ImagePullBackOff
+
+Kubernetes n'arrive pas à télécharger l'image Docker.
+
+```bash
+# Voir les détails
+kubectl describe pod <nom-du-pod>
+```
+
+Vérifiez :
+
+- Le nom de l'image est correct
+- L'image existe
+- Vous avez accès à l'image (si registry privé)
+
+## Commandes de diagnostic
+
+Voici les commandes utiles pour diagnostiquer :
+
+```bash
+# Statut général
+minikube status
+
+# Logs de Minikube
+minikube logs
+
+# Logs d'un node spécifique
+minikube logs -n minikube-m02
+
+# Infos sur les nodes
+kubectl get nodes -o wide
+kubectl describe node minikube
+
+# Infos sur les pods
+kubectl get pods -A
+kubectl describe pod <nom-du-pod>
+kubectl logs <nom-du-pod>
+
+# Événements du cluster
+kubectl get events --sort-by='.lastTimestamp'
+
+# Utilisation des ressources
+kubectl top nodes
+kubectl top pods -A
+```
+
+## Réinitialisation complète
+
+Si vraiment rien ne marche, on repart de zéro :
+
+```bash
+# 1. Tout arrêter
+minikube stop --all
+
+# 2. Tout supprimer
+minikube delete --all --purge
+
+# 3. Nettoyer Docker
+docker system prune -a --volumes -f
+
+# 4. Redémarrer Docker
+sudo service docker restart
+
+# 5. Attendre quelques secondes
+
+# 6. Recréer le cluster
+minikube start --driver=docker
+```
+
+<Warning>
+  Cette opération supprime TOUT ! Sauvegardez vos données importantes avant.
+</Warning>
+
+## Problèmes d'espace disque
+
+### Plus d'espace
+
+```bash
+# Voir l'utilisation
+df -h
+
+# Nettoyer Docker
+docker system prune -a --volumes
+
+# Nettoyer les images Minikube
+minikube ssh "docker system prune -a -f"
+
+# Supprimer les anciens profils
+minikube delete -p ancien-profil
+```
+
+### Augmenter l'espace d'un cluster
+
+Il faut recréer le cluster :
+
+```bash
+minikube delete
+minikube start --disk-size=30g
+```
+
+## Vérifier la santé du cluster
+
+Script rapide pour tout vérifier :
+
+```bash
+#!/bin/bash
+echo "=== Vérification du cluster ==="
+echo ""
+echo "1. Statut Minikube :"
+minikube status
+echo ""
+echo "2. Nodes :"
+kubectl get nodes
+echo ""
+echo "3. Pods système :"
+kubectl get pods -n kube-system
+echo ""
+echo "4. Utilisation des ressources :"
+kubectl top nodes 2>/dev/null || echo "Metrics-server non activé"
+echo ""
+echo "5. Événements récents :"
+kubectl get events --sort-by='.lastTimestamp' | tail -10
+```
+
+Copiez ça dans un fichier `check-cluster.sh`, rendez-le exécutable et lancez-le :
+
+```bash
+chmod +x check-cluster.sh
+./check-cluster.sh
+```
+
+## Problèmes de performance
+
+### Le cluster est lent
+
+Plusieurs causes possibles :
+
+**1. Pas assez de ressources**
+
+```bash
+# Voir ce qui consomme
+docker stats
+kubectl top nodes
+kubectl top pods -A
+```
+
+Solution : allouer plus de RAM/CPU ou réduire le nombre de pods.
+
+**2. Trop de choses qui tournent**
+
+```bash
+# Voir tous les pods
+kubectl get pods -A
+
+# Supprimer ce qui est inutile
+kubectl delete deployment <nom-deployment>
+```
+
+**3. WSL qui prend trop**
+
+Ajustez `.wslconfig` et faites `wsl --shutdown` dans PowerShell.
+
+### Les images mettent du temps à télécharger
+
+Normal la première fois. Pour accélérer les prochaines fois, gardez les images en cache :
+
+```bash
+# Pré-télécharger une image
+docker pull nginx:latest
+
+# Dans Minikube
+minikube ssh "docker pull nginx:latest"
+```
+
+## Problèmes de réseau
+
+### Les pods ne peuvent pas communiquer entre eux
+
+```bash
+# Vérifier le plugin réseau
+kubectl get pods -n kube-system | grep -i cni
+
+# Redémarrer le plugin réseau
+kubectl rollout restart daemonset -n kube-system
+```
+
+### Impossible d'accéder à un service
+
+```bash
+# Vérifier que le service existe
+kubectl get services
+
+# Vérifier les endpoints
+kubectl get endpoints <nom-service>
+
+# Si le service est NodePort
+minikube service <nom-service> --url
+```
+
+### Le dashboard ne s'ouvre pas
+
+```bash
+# Vérifier que l'addon est activé
+minikube addons list | grep dashboard
+
+# Si pas activé
+minikube addons enable dashboard
+
+# Lancer le dashboard
+minikube dashboard
+```
+
+Si ça ouvre un navigateur mais ne charge pas :
+
+```bash
+# Obtenir l'URL manuellement
+kubectl proxy
+```
+
+Puis allez sur http://localhost:8001/api/v1/namespaces/kubernetes-dashboard/services/http:kubernetes-dashboard:/proxy/
+
+## Problèmes spécifiques à WSL
+
+### "System has not been booted with systemd"
+
+C'est normal sur WSL. Utilisez `service` au lieu de `systemctl` :
+
+```bash
+# Au lieu de
+sudo systemctl start docker
+
+# Utilisez
+sudo service docker start
+```
+
+### Docker daemon ne démarre pas au lancement de WSL
+
+Ajoutez ça à votre `~/.bashrc` :
+
+```bash
+# Démarrer Docker automatiquement
+if ! docker ps > /dev/null 2>&1; then
+    sudo service docker start > /dev/null 2>&1
+fi
+```
+
+### Erreur "cannot connect to the Docker daemon"
+
+```bash
+# Vérifier que Docker tourne
+sudo service docker status
+
+# Le démarrer si nécessaire
+sudo service docker start
+
+# Attendre un peu
+sleep 3
+
+# Tester
+docker ps
+```
+
+## Messages d'erreur courants
+
+### "Error: unknown flag: --nodes"
+
+Votre version de Minikube est trop ancienne. Mettez à jour :
+
+```bash
+# Voir la version actuelle
+minikube version
+
+# Télécharger la dernière
+curl -LO https://github.com/kubernetes/minikube/releases/latest/download/minikube-linux-amd64
+sudo install minikube-linux-amd64 /usr/local/bin/minikube
+rm minikube-linux-amd64
+```
+
+### "Exiting due to GUEST_MISSING_CONNTRACK"
+
+Il manque des dépendances :
+
+```bash
+sudo apt update
+sudo apt install -y conntrack
+```
+
+### "Unable to resolve the current Docker CLI context"
+
+```bash
+# Réinitialiser le contexte Docker
+docker context use default
+```
+
+## Quand demander de l'aide
+
+Si vous êtes vraiment bloqué, préparez ces infos avant de demander de l'aide :
+
+```bash
+# Version de Minikube
+minikube version
+
+# Version de Docker
+docker version
+
+# Version de kubectl
+kubectl version --client
+
+# Version WSL
+wsl --version
+
+# Statut du cluster
+minikube status
+
+# Logs
+minikube logs > minikube-logs.txt
+
+# Configuration système
+free -h
+df -h
+```
+
+Ensuite, vous pouvez :
+
+- Chercher sur [Stack Overflow](https://stackoverflow.com/questions/tagged/minikube)
+- Ouvrir une issue sur [GitHub Minikube](https://github.com/kubernetes/minikube/issues)
+- Consulter les [discussions Kubernetes](https://discuss.kubernetes.io/)
+
+<Info>
+  Quand vous posez une question, donnez un maximum de contexte : ce que vous
+  essayez de faire, les commandes exactes que vous tapez, et les messages
+  d'erreur complets.
+</Info>
+
+## Prévenir les problèmes
+
+Quelques bonnes pratiques pour éviter les soucis :
+
+**1. Gardez tout à jour**
+
+```bash
+# Mettre à jour Ubuntu
+sudo apt update && sudo apt upgrade
+
+# Mettre à jour Minikube quand une nouvelle version sort
+```
+
+**2. Nettoyez régulièrement**
+
+```bash
+# Une fois par mois
+docker system prune -a --volumes
+minikube delete --all --purge
+```
+
+**3. Ne surchargez pas**
+
+Restez dans les limites de votre machine. Si vous avez 8 Go de RAM, n'essayez pas de créer 5 nodes.
+
+**4. Sauvegardez vos configs**
+
+Si vous avez des déploiements importants, sauvegardez-les :
+
+```bash
+kubectl get all -A -o yaml > backup.yaml
+```
+
+**5. Documentez vos clusters**
+
+Notez quelque part les specs de vos profils (combien de nodes, quelle config, etc.). Ça aide à les recréer si besoin.
+
+## Checklist de dépannage
+
+Quand quelque chose ne marche pas, suivez cette liste :
+
+- [ ] Docker est-il lancé ? (`docker ps`)
+- [ ] Minikube est-il démarré ? (`minikube status`)
+- [ ] Les nodes sont-ils Ready ? (`kubectl get nodes`)
+- [ ] Y a-t-il assez de ressources ? (`docker stats`, `kubectl top nodes`)
+- [ ] Les logs montrent-ils des erreurs ? (`minikube logs`, `kubectl logs`)
+- [ ] Le réseau fonctionne-t-il ? (`ping 8.8.8.8`)
+- [ ] Les versions sont-elles compatibles ? (`minikube version`, `kubectl version`)
+
+## Ressources utiles
+
+- [Documentation Minikube](https://minikube.sigs.k8s.io/docs/)
+- [Troubleshooting officiel](https://minikube.sigs.k8s.io/docs/handbook/troubleshooting/)
+- [Issues GitHub](https://github.com/kubernetes/minikube/issues)
+- [Kubernetes Slack](https://kubernetes.slack.com/)
+
+## En dernier recours
+
+Si vraiment RIEN ne fonctionne après avoir tout essayé :
+
+```bash
+# 1. Désinstaller complètement
+sudo apt remove --purge docker-ce docker-ce-cli containerd.io
+sudo rm -rf /var/lib/docker
+sudo rm -rf ~/.minikube
+sudo rm -rf ~/.kube
+
+# 2. Redémarrer WSL
+exit
+# Dans PowerShell : wsl --shutdown
+
+# 3. Relancer WSL et recommencer l'installation depuis le début
+```
+
+Mais honnêtement, c'est rare d'en arriver là. La plupart des problèmes se résolvent avec un bon vieux `minikube delete` suivi d'un `minikube start`.
+
+## Points à retenir
+
+- Les logs sont vos amis (`minikube logs`, `kubectl logs`)
+- La plupart des problèmes viennent d'un manque de ressources
+- `minikube delete` + `minikube start` résout 80% des soucis
+- Docker doit tourner avant Minikube
+- Sur WSL, utilisez `service` plutôt que `systemctl`
+- Gardez tout à jour pour éviter les bugs connus
+
+<Success>
+  Pas de panique si ça bloque ! Prenez le temps de lire les messages d'erreur,
+  ils donnent souvent la solution. Et n'hésitez pas à recommencer proprement si
+  nécessaire.
+</Success>
+
+Bon courage avec votre cluster ! 🛠️

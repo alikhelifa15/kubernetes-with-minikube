@@ -1,39 +1,55 @@
 {
-  "name": "Kubernetes Installation Guide",
-  "description": "Guide d'installation de Kubernetes avec Minikube et Docker sur WSL",
+  "name": "Guide Kubernetes avec Minikube",
+  "description": "Installation et configuration de Kubernetes avec Minikube et Docker sur WSL",
+  "logo": "https://kubernetes.io/images/kubernetes-horizontal-color.png",
   "sidebar": [
     {
-      "group": "Getting Started",
+      "group": "Introduction",
       "pages": [
         {
-          "title": "Welcome",
+          "title": "Accueil",
           "href": "/",
-          "icon": "rocket"
-        },
-        {
-          "title": "Next Steps",
-          "href": "/next-steps",
-          "icon": "arrow-right"
+          "icon": "home"
         }
       ]
     },
     {
-      "group": "Kubernetes Setup",
+      "group": "Installation",
       "pages": [
         {
-          "title": "Installation Guide",
-          "href": "/index",
-          "icon": "server"
-        },
-        {
-          "title": "Prerequisites",
-          "href": "/kubernetes-prerequisites",
+          "title": "Prérequis",
+          "href": "/prerequisites",
           "icon": "check-circle"
         },
         {
-          "title": "Troubleshooting",
-          "href": "/kubernetes-troubleshooting",
-          "icon": "wrench"
+          "title": "Guide d'installation",
+          "href": "/installation",
+          "icon": "download"
+        }
+      ]
+    },
+    {
+      "group": "Configuration avancée",
+      "pages": [
+        {
+          "title": "Clusters multi-nodes",
+          "href": "/multi-node",
+          "icon": "network-wired"
+        },
+        {
+          "title": "Profils et options",
+          "href": "/advanced",
+          "icon": "cogs"
+        }
+      ]
+    },
+    {
+      "group": "Aide",
+      "pages": [
+        {
+          "title": "Dépannage",
+          "href": "/troubleshooting",
+          "icon": "tools"
         }
       ]
     }

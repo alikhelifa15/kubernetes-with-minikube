@@ -1,0 +1,237 @@
+---
+title: Prérequis
+description: Vérification et configuration de votre système avant l'installation
+---
+
+# Prérequis système
+
+Avant de se lancer dans l'installation, prenons quelques minutes pour vérifier que votre machine est prête.
+
+## Configuration minimale
+
+Voici ce qu'il vous faut au minimum :
+
+### Système d'exploitation
+
+- Windows 10 version 2004 (build 19041) ou plus récent
+- Ou Windows 11 (n'importe quelle version)
+- Architecture 64 bits obligatoire
+
+### Ressources matérielles
+
+- **RAM** : 8 Go minimum (16 Go recommandé pour être confortable)
+- **Processeur** : 2 cœurs minimum (4 cœurs c'est mieux)
+- **Disque** : 20 Go d'espace libre minimum
+- **Virtualisation** : doit être supportée et activée dans le BIOS
+
+### Besoins selon votre usage
+
+Le nombre de nodes que vous voulez créer change la donne :
+
+| Utilisation   | RAM    | CPU      | Disque |
+| ------------- | ------ | -------- | ------ |
+| 1 node simple | 8 Go   | 2 cœurs  | 20 Go  |
+| 2-3 nodes     | 12 Go  | 4 cœurs  | 40 Go  |
+| 4+ nodes      | 16 Go+ | 6+ cœurs | 60 Go+ |
+
+<Warning>
+  N'oubliez pas que WSL partage les ressources avec Windows. Si vous avez 8 Go
+  de RAM et que Windows en utilise 4, il ne vous en reste que 4 pour WSL.
+</Warning>
+
+## Vérifier votre version de Windows
+
+Ouvrez PowerShell et tapez :
+
+```powershell
+winver
+```
+
+Une fenêtre s'ouvre avec votre version. Vérifiez que le numéro de build est au moins 19041.
+
+Vous pouvez aussi utiliser :
+
+```powershell
+[System.Environment]::OSVersion.Version
+```
+
+## Vérifier la virtualisation
+
+C'est crucial ! Sans virtualisation activée, rien ne fonctionnera.
+
+### Méthode 1 : Via systeminfo
+
+```powershell
+systeminfo
+```
+
+Cherchez la section "Configuration requise pour Hyper-V". Vous devriez voir :
+
+- La virtualisation activée dans le microprogramme : Oui
+- Traduction d'adresse de second niveau : Oui
+
+### Méthode 2 : Via Get-ComputerInfo
+
+```powershell
+Get-ComputerInfo -Property "HyperV*"
+```
+
+## Activer la virtualisation dans le BIOS
+
+Si elle n'est pas activée, il faut aller dans le BIOS :
+
+1. Redémarrez votre PC
+2. Appuyez sur la touche pour entrer dans le BIOS (souvent F2, F10, DEL ou ESC - ça dépend des marques)
+3. Cherchez l'option de virtualisation :
+   - Chez Intel : "Intel VT-x", "Intel Virtualization Technology" ou "Vanderpool"
+   - Chez AMD : "AMD-V" ou "SVM Mode"
+4. Activez l'option
+5. Sauvegardez (généralement F10) et redémarrez
+
+<Info>
+  L'emplacement exact de cette option varie selon les fabricants. Cherchez dans
+  les sections "Advanced", "CPU Configuration" ou "Security".
+</Info>
+
+## Installer WSL 2
+
+### Activer les fonctionnalités Windows
+
+Ouvrez PowerShell **en tant qu'administrateur** et exécutez :
+
+```powershell
+# Activer WSL
+dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+
+# Activer la virtualisation
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+```
+
+### Redémarrer
+
+```powershell
+Restart-Computer
+```
+
+### Mettre à jour le noyau Linux
+
+Téléchargez et installez le package depuis [ce lien](https://aka.ms/wsl2kernel).
+
+Double-cliquez sur le fichier téléchargé et suivez l'installation.
+
+### Définir WSL 2 par défaut
+
+```powershell
+wsl --set-default-version 2
+```
+
+### Vérifier l'installation
+
+```powershell
+wsl --version
+wsl --status
+```
+
+Vous devriez voir la version de WSL et confirmer que WSL 2 est bien actif.
+
+## Configurer les ressources WSL
+
+Par défaut, WSL 2 prend jusqu'à 50% de votre RAM (ou 8 Go max). On peut ajuster ça.
+
+Créez un fichier `.wslconfig` dans votre dossier utilisateur (`C:\Users\VotreNom\`):
+
+```ini
+[wsl2]
+memory=8GB
+processors=4
+swap=0
+```
+
+Adaptez les valeurs selon votre machine. Par exemple, si vous avez 16 Go de RAM, vous pouvez mettre `memory=10GB`.
+
+<Info>
+  Après avoir modifié ce fichier, arrêtez WSL avec `wsl --shutdown` dans
+  PowerShell, puis relancez-le.
+</Info>
+
+## Installer Ubuntu
+
+Maintenant qu'on a WSL 2, installons Ubuntu :
+
+```powershell
+wsl --install -d Ubuntu-24.04
+wsl --set-default Ubuntu-24.04
+```
+
+Au premier lancement, Ubuntu va vous demander de créer un utilisateur et un mot de passe. Choisissez-en un dont vous vous souviendrez !
+
+## Outils de base dans Ubuntu
+
+Une fois Ubuntu lancé, installez quelques outils utiles :
+
+```bash
+sudo apt update
+sudo apt install -y curl wget git vim
+```
+
+## Connexion Internet
+
+Vous aurez besoin d'une connexion stable. L'installation va télécharger :
+
+- Les images Docker (plusieurs centaines de Mo)
+- Les composants Kubernetes (environ 1 Go)
+- Les packages Ubuntu
+
+Comptez 2-3 Go de téléchargements au total.
+
+## Problèmes avec l'antivirus ?
+
+Certains antivirus sont un peu trop zélés avec WSL et Docker. Si vous avez des soucis :
+
+1. Ajoutez WSL dans les exclusions de votre antivirus
+2. Ajoutez aussi Docker Desktop si vous l'installez
+3. En dernier recours, désactivez temporairement l'antivirus pendant l'installation
+
+## Checklist finale
+
+Avant de passer à l'installation, vérifiez que vous avez :
+
+- ✅ Windows 10/11 à jour
+- ✅ Virtualisation activée
+- ✅ WSL 2 installé
+- ✅ Ubuntu 24.04 installé
+- ✅ Au moins 8 Go de RAM dispo
+- ✅ 20 Go d'espace disque libre
+- ✅ Connexion Internet ok
+
+## Commandes de vérification rapide
+
+Dans PowerShell :
+
+```powershell
+# Voir les distros WSL installées
+wsl --list --verbose
+
+# Vérifier la RAM totale
+systeminfo | findstr /C:"Mémoire physique totale"
+```
+
+Dans Ubuntu WSL :
+
+```bash
+# Version du noyau
+uname -r
+
+# RAM disponible
+free -h
+
+# Espace disque
+df -h
+```
+
+<Success>
+  Tout est bon ? Parfait ! Passez à la page [Installation](/installation) pour
+  installer Docker et Minikube.
+</Success>
+
+Si quelque chose bloque, pas de panique. Relisez bien les étapes, les erreurs sont souvent dues à une petite chose qu'on a sautée.

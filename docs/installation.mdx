@@ -1,0 +1,336 @@
+---
+title: Guide d'installation
+description: Installation complète de Docker, Minikube et kubectl sur WSL
+---
+
+# Installation de Kubernetes avec Minikube
+
+Maintenant qu'on a vérifié les prérequis, passons à l'installation. On va installer Docker, Minikube et kubectl dans cet ordre.
+
+## Installation de Docker
+
+Docker va permettre de faire tourner les conteneurs. C'est le moteur qui fait fonctionner tout le reste.
+
+### Étape 1 : Préparation
+
+Ouvrez votre terminal Ubuntu WSL et mettez à jour les paquets :
+
+```bash
+sudo apt update
+```
+
+### Étape 2 : Installer les dépendances
+
+```bash
+sudo apt install -y ca-certificates curl gnupg lsb-release
+```
+
+### Étape 3 : Ajouter la clé GPG de Docker
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+```
+
+### Étape 4 : Ajouter le dépôt Docker
+
+```bash
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
+
+### Étape 5 : Installer Docker
+
+```bash
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+L'installation prend quelques minutes. Patience !
+
+### Étape 6 : Configurer les permissions
+
+Pour utiliser Docker sans `sudo` à chaque fois :
+
+```bash
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+### Vérifier l'installation
+
+```bash
+docker --version
+```
+
+Vous devriez voir la version de Docker s'afficher.
+
+Testons que tout marche :
+
+```bash
+docker run hello-world
+```
+
+<Success>
+  Si vous voyez un message de bienvenue de Docker, c'est parfait ! Docker est
+  bien installé.
+</Success>
+
+## Installation de Minikube
+
+Minikube va créer et gérer notre cluster Kubernetes local.
+
+### Télécharger Minikube
+
+```bash
+curl -LO https://github.com/kubernetes/minikube/releases/latest/download/minikube-linux-amd64
+```
+
+### Installer Minikube
+
+```bash
+sudo install minikube-linux-amd64 /usr/local/bin/minikube && rm minikube-linux-amd64
+```
+
+### Vérifier l'installation
+
+```bash
+minikube version
+```
+
+Vous devriez voir quelque chose comme `minikube version: v1.37.0`.
+
+## Créer votre premier cluster
+
+C'est le moment de créer votre premier cluster Kubernetes !
+
+### Configuration du driver
+
+On va dire à Minikube d'utiliser Docker :
+
+```bash
+minikube config set driver docker
+```
+
+### Démarrer le cluster
+
+```bash
+minikube start
+```
+
+Cette commande va :
+
+1. Télécharger l'image de base Minikube
+2. Télécharger les composants Kubernetes
+3. Créer un conteneur Docker qui va héberger le cluster
+4. Démarrer tous les services Kubernetes
+
+Ça prend quelques minutes la première fois (téléchargement de plusieurs Go).
+
+### Ce que vous devriez voir
+
+```
+😄  minikube v1.37.0 sur Ubuntu 24.04
+✨  Utilisation du pilote docker basé sur la configuration utilisateur
+📌  Utilisation du pilote Docker avec les privilèges root
+👍  Démarrage du nœud de plan de contrôle "minikube" dans le cluster "minikube"
+🚜  Téléchargement de l'image de base v0.0.48...
+💾  Téléchargement du préchargement Kubernetes v1.34.0...
+🔥  Création d'un conteneur docker (CPUs=2, Mémoire=3072MB)...
+🐳  Préparation de Kubernetes v1.34.0 sur Docker 28.4.0...
+🔗  Configuration du CNI bridge...
+🔎  Vérification des composants Kubernetes...
+🌟  Addons activés: storage-provisioner, default-storageclass
+🏄  Terminé! kubectl est maintenant configuré pour utiliser le cluster "minikube"
+```
+
+<Info>
+  La première fois, le téléchargement peut prendre du temps selon votre
+  connexion. Les démarrages suivants seront beaucoup plus rapides.
+</Info>
+
+### Vérifier que ça marche
+
+```bash
+minikube status
+```
+
+Vous devriez voir :
+
+```
+minikube
+type: Control Plane
+host: Running
+kubelet: Running
+apiserver: Running
+kubeconfig: Configured
+```
+
+Parfait ! Votre cluster tourne.
+
+## Installation de kubectl
+
+kubectl est l'outil en ligne de commande pour interagir avec Kubernetes. C'est optionnel mais vraiment pratique.
+
+### Télécharger kubectl
+
+```bash
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+```
+
+### Installer kubectl
+
+```bash
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+rm kubectl
+```
+
+### Vérifier l'installation
+
+```bash
+kubectl version --client
+```
+
+<Info>
+  Vous pouvez aussi utiliser kubectl via Minikube sans l'installer séparément :
+  `minikube kubectl -- get pods`
+</Info>
+
+### Tester kubectl
+
+```bash
+kubectl get nodes
+```
+
+Vous devriez voir votre node Minikube listé avec le statut "Ready".
+
+## Commandes de base à connaître
+
+Maintenant que tout est installé, voici les commandes que vous utiliserez souvent :
+
+### Gérer le cluster
+
+```bash
+# Démarrer le cluster
+minikube start
+
+# Arrêter le cluster (pour économiser des ressources)
+minikube stop
+
+# Voir le statut
+minikube status
+
+# Supprimer le cluster
+minikube delete
+```
+
+### Utiliser kubectl
+
+```bash
+# Lister tous les pods
+kubectl get pods -A
+
+# Voir les nodes
+kubectl get nodes
+
+# Infos sur le cluster
+kubectl cluster-info
+
+# Voir tous les services
+kubectl get services -A
+```
+
+### Accéder au dashboard
+
+Kubernetes a une interface web pratique :
+
+```bash
+minikube dashboard
+```
+
+Une fenêtre de navigateur s'ouvrira avec le dashboard. Vous pouvez y voir tous vos pods, services, etc.
+
+## Premier déploiement test
+
+Testons que tout fonctionne en déployant une petite application :
+
+```bash
+# Créer un déploiement nginx
+kubectl create deployment nginx --image=nginx
+
+# Vérifier que le pod démarre
+kubectl get pods
+
+# Exposer le service
+kubectl expose deployment nginx --type=NodePort --port=80
+
+# Obtenir l'URL
+minikube service nginx --url
+```
+
+Copiez l'URL qui s'affiche et ouvrez-la dans votre navigateur. Vous devriez voir la page d'accueil de nginx !
+
+<Success>
+  Félicitations ! Vous avez un cluster Kubernetes fonctionnel et vous venez de
+  déployer votre première application.
+</Success>
+
+## Nettoyer le test
+
+Pour supprimer ce qu'on vient de créer :
+
+```bash
+kubectl delete service nginx
+kubectl delete deployment nginx
+```
+
+## Et après ?
+
+Maintenant que votre environnement est prêt, vous pouvez :
+
+- Explorer le [dashboard Kubernetes](/installation#accéder-au-dashboard)
+- Apprendre à créer des [clusters multi-nodes](/multi-node)
+- Découvrir les [fonctionnalités avancées](/advanced) de Minikube
+- Déployer vos propres applications
+
+## Problèmes courants
+
+### Docker ne démarre pas
+
+```bash
+sudo service docker start
+sudo service docker status
+```
+
+### Permission denied avec Docker
+
+Reconnectez-vous à Ubuntu ou faites :
+
+```bash
+newgrp docker
+```
+
+### Minikube ne démarre pas
+
+Essayez de le supprimer et de recréer le cluster :
+
+```bash
+minikube delete
+minikube start
+```
+
+<Info>
+  Pour plus de solutions, consultez la page [Dépannage](/troubleshooting).
+</Info>
+
+## Points à retenir
+
+- Docker doit tourner avant de lancer Minikube
+- `minikube start` crée un cluster, `minikube stop` l'arrête sans le supprimer
+- kubectl est l'outil pour gérer Kubernetes au quotidien
+- Le dashboard est pratique pour visualiser ce qui se passe
+
+Vous êtes maintenant prêt à utiliser Kubernetes localement. Amusez-vous bien ! 🎉
